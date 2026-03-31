@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Skeptic</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0a0f;
+      --red:       #ff3b3b;
+      --red-dim:   #cc2222;
+      --white:     #ffffff;
+      --gray:      #888888;
+      --gray-dim:  #444455;
+      --panel-bg:  #0f0f1a;
+      --border:    #1e1e30;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    /* ── Stage: portrait 9:16, centred on screen ── */
+    #stage {
+      position: relative;
+      width: 607px;   /* 1080 × 0.5625 — fits most laptop screens */
+      height: 1080px;
+      margin: 0 auto;
+      background: var(--bg);
+      overflow: hidden;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--white);
+    }
+
+    /* Scale stage to fit viewport height */
+    #stage-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+    }
+
+    /* ── Scanline overlay (always on) ── */
+    #stage::before {
+      content: '';
+      position: absolute; inset: 0; z-index: 999;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+    }
+
+    /* ── Recording dot (corner) ── */
+    #rec-dot {
+      position: absolute;
+      top: 28px; right: 28px;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      opacity: 0;
+      z-index: 900;
+      animation: none;
+    }
+    #rec-dot.visible { opacity: 1; animation: pulse-dot 1.4s ease-in-out infinite; }
+    @keyframes pulse-dot {
+      0%,100% { box-shadow: 0 0 0 0 rgba(255,59,59,.7); opacity: 1; }
+      50%      { box-shadow: 0 0 0 6px rgba(255,59,59,0); opacity: .5; }
+    }
+
+    /* ── REC label ── */
+    #rec-label {
+      position: absolute;
+      top: 24px; right: 46px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: .15em;
+      color: var(--red);
+      opacity: 0;
+      z-index: 900;
+    }
+    #rec-label.visible { opacity: .85; }
+
+    /* ════════════════════════════════
+       SCENE 1 — Title Card
+    ════════════════════════════════ */
+    #scene-title {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 20px;
+      opacity: 0;
+      transition: opacity .8s ease;
+      z-index: 10;
+    }
+    #scene-title.show { opacity: 1; }
+    #scene-title.hide { opacity: 0; }
+
+    #title-main {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 72px;
+      font-weight: 700;
+      letter-spacing: .18em;
+      color: var(--white);
+      text-transform: uppercase;
+      text-shadow: 0 0 60px rgba(255,255,255,.08);
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 1s ease, transform 1s ease;
+    }
+    #title-main.show { opacity: 1; transform: translateY(0); }
+
+    #title-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 300;
+      letter-spacing: .12em;
+      color: var(--gray);
+      opacity: 0;
+      transition: opacity 1s ease .4s;
+    }
+    #title-sub.show { opacity: 1; }
+
+    #title-line {
+      width: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--red), transparent);
+      transition: width 1s ease .2s;
+      margin: 4px 0;
+    }
+    #title-line.show { width: 220px; }
+
+    /* ════════════════════════════════
+       SCENE 2 — Pitch Input
+    ════════════════════════════════ */
+    #scene-pitch {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      justify-content: flex-end;
+      padding: 0 32px 60px;
+      opacity: 0;
+      transition: opacity .5s ease;
+      z-index: 10;
+    }
+    #scene-pitch.show { opacity: 1; }
+    #scene-pitch.hide { opacity: 0; }
+
+    #pitch-label {
+      font-size: 11px;
+      letter-spacing: .2em;
+      color: var(--gray-dim);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    #pitch-box {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px 16px;
+      min-height: 130px;
+      position: relative;
+    }
+
+    #pitch-text {
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--white);
+      min-height: 80px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #pitch-cursor {
+      display: inline-block;
+      width: 2px; height: 16px;
+      background: var(--white);
+      vertical-align: middle;
+      margin-left: 1px;
+      animation: blink .75s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    #pitch-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 14px;
+      gap: 12px;
+    }
+
+    #pitch-char-count {
+      font-size: 11px;
+      color: var(--gray-dim);
+    }
+
+    #send-btn {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      padding: 9px 22px;
+      border-radius: 8px;
+      border: none;
+      background: var(--red);
+      color: #fff;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(.92);
+      transition: opacity .3s ease, transform .3s ease, background .2s;
+    }
+    #send-btn.show { opacity: 1; transform: scale(1); }
+    #send-btn.flash { background: #fff; color: var(--red); }
+
+    /* Sent message bubble that flies up */
+    #pitch-bubble {
+      position: absolute;
+      bottom: 60px; left: 32px; right: 32px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 22px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--white);
+      opacity: 0;
+      transform: translateY(0);
+      transition: opacity .4s ease, transform .7s ease;
+      pointer-events: none;
+    }
+    #pitch-bubble.sent {
+      opacity: 1;
+      transform: translateY(-320px);
+    }
+    #pitch-bubble.gone {
+      opacity: 0;
+    }
+
+    /* ════════════════════════════════
+       SCENE 3 — Processing
+    ════════════════════════════════ */
+    #scene-process {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 28px;
+      opacity: 0;
+      transition: opacity .5s ease;
+      z-index: 10;
+    }
+    #scene-process.show { opacity: 1; }
+    #scene-process.hide { opacity: 0; }
+
+    #thinking-dots {
+      display: flex; gap: 10px;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--gray);
+      animation: dot-bounce 1.2s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { animation-delay: .2s; }
+    .dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes dot-bounce {
+      0%,80%,100% { transform: scale(.6); opacity: .3; }
+      40%          { transform: scale(1);   opacity: 1; }
+    }
+
+    #analyzing-text {
+      font-size: 13px;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: var(--red);
+      opacity: 0;
+      transition: opacity .6s ease;
+    }
+    #analyzing-text.show { opacity: 1; }
+
+    #progress-bar-wrap {
+      width: 200px; height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity .4s ease;
+    }
+    #progress-bar-wrap.show { opacity: 1; }
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--red-dim), var(--red));
+      transition: width 2.8s cubic-bezier(.4,0,.2,1);
+    }
+    #progress-bar.run { width: 100%; }
+
+    /* ════════════════════════════════
+       SCENE 4-6 — Response Panel
+    ════════════════════════════════ */
+    #scene-response {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      padding: 48px 32px 40px;
+      opacity: 0;
+      transition: opacity .5s ease;
+      z-index: 10;
+      overflow: hidden;
+    }
+    #scene-response.show { opacity: 1; }
+    #scene-response.hide { opacity: 0; }
+
+    /* Top badge */
+    #skeptic-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 32px;
+      opacity: 0;
+      transform: translateX(-16px);
+      transition: opacity .4s ease, transform .4s ease;
+    }
+    #skeptic-badge.show { opacity: 1; transform: translateX(0); }
+
+    #badge-icon {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #1a0000, #300808);
+      border: 1px solid var(--red-dim);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    #badge-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--white);
+    }
+    #badge-sub {
+      font-size: 11px;
+      color: var(--gray);
+      margin-top: 1px;
+    }
+
+    /* Section headers */
+    .section-header {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      color: var(--white);
+      margin-bottom: 18px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .35s ease, transform .35s ease;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .section-header.show { opacity: 1; transform: translateY(0); }
+    .section-header.red { color: var(--red); }
+    .section-header.pulse { animation: pulse-text 1.2s ease-in-out infinite; }
+    @keyframes pulse-text {
+      0%,100% { opacity: 1; }
+      50%      { opacity: .5; }
+    }
+
+    /* Hit list items */
+    .hit-item {
+      position: relative;
+      padding: 16px 18px 16px 46px;
+      margin-bottom: 16px;
+      border-left: 2px solid var(--red-dim);
+      border-radius: 0 8px 8px 0;
+      background: rgba(255,59,59,.04);
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: opacity .3s ease, transform .3s ease;
+      overflow: hidden;
+    }
+    .hit-item.show { opacity: 1; transform: translateX(0); }
+    .hit-item::before {
+      position: absolute; left: 14px; top: 16px;
+      font-size: 13px;
+      color: var(--red);
+      font-weight: 700;
+    }
+    .hit-item:nth-child(1)::before { content: '01'; }
+    .hit-item:nth-child(2)::before { content: '02'; }
+    .hit-item:nth-child(3)::before { content: '03'; }
+
+    /* Red flash overlay on hit items */
+    .hit-flash {
+      position: absolute; inset: 0;
+      background: rgba(255,59,59,.18);
+      opacity: 0;
+      animation: none;
+    }
+    .hit-flash.flash { animation: flash-in .35s ease forwards; }
+    @keyframes flash-in {
+      0%   { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    .hit-text {
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--white);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Fatal flaw block */
+    #fatal-flaw-box {
+      background: rgba(255,59,59,.06);
+      border: 1px solid rgba(255,59,59,.25);
+      border-radius: 10px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity .4s ease, transform .4s ease;
+    }
+    #fatal-flaw-box.show { opacity: 1; transform: translateY(0); }
+    #fatal-flaw-text {
+      font-size: 13px;
+      line-height: 1.8;
+      color: rgba(255,255,255,.85);
+      white-space: pre-wrap;
+    }
+
+    /* Fix items */
+    .fix-item {
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      border-left: 2px solid var(--gray-dim);
+      border-radius: 0 6px 6px 0;
+      background: rgba(255,255,255,.03);
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: opacity .3s ease, transform .3s ease;
+    }
+    .fix-item.show { opacity: 1; transform: translateX(0); }
+    .fix-text {
+      font-size: 13px;
+      line-height: 1.65;
+      color: rgba(255,255,255,.8);
+      white-space: pre-wrap;
+    }
+
+    /* Spacer between sections */
+    .section-gap { height: 28px; }
+
+    /* ════════════════════════════════
+       SCENE 7 — Closer
+    ════════════════════════════════ */
+    #scene-closer {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px;
+      opacity: 0;
+      transition: opacity .6s ease;
+      z-index: 10;
+      padding: 0 48px;
+      text-align: center;
+    }
+    #scene-closer.show { opacity: 1; }
+    #scene-closer.hide { opacity: 0; }
+
+    #closer-line1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--red);
+      letter-spacing: .04em;
+      opacity: 0;
+      transition: opacity .5s ease;
+    }
+    #closer-line1.show { opacity: 1; }
+
+    #closer-line2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--red);
+      letter-spacing: .04em;
+      opacity: 0;
+      transition: opacity .5s ease .2s;
+    }
+    #closer-line2.show { opacity: 1; }
+
+    #closer-cursor {
+      display: inline-block;
+      width: 3px; height: 24px;
+      background: var(--red);
+      vertical-align: middle;
+      margin-left: 2px;
+      animation: blink .75s step-end infinite;
+    }
+
+    /* ════════════════════════════════
+       SCENE 8 — End Card
+    ════════════════════════════════ */
+    #scene-end {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 16px;
+      opacity: 0;
+      transition: opacity 1s ease;
+      z-index: 10;
+    }
+    #scene-end.show { opacity: 1; }
+    #scene-end.hide { opacity: 0; }
+
+    #end-logo {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 52px;
+      font-weight: 700;
+      letter-spacing: .22em;
+      color: var(--white);
+      text-transform: uppercase;
+      text-shadow: 0 0 80px rgba(255,255,255,.1);
+    }
+
+    #end-line {
+      width: 180px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--red), transparent);
+    }
+
+    #end-platform {
+      font-size: 13px;
+      letter-spacing: .2em;
+      color: var(--gray);
+      text-transform: uppercase;
+    }
+
+    #end-tagline {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--white);
+      text-align: center;
+      opacity: .7;
+      max-width: 360px;
+      line-height: 1.5;
+      margin-top: 8px;
+    }
+
+    /* Dark overlay for transitions */
+    #dark-overlay {
+      position: absolute; inset: 0;
+      background: var(--bg);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .5s ease;
+    }
+    #dark-overlay.show { opacity: 1; }
+
+    /* Glitch flash */
+    @keyframes glitch {
+      0%   { clip-path: inset(30% 0 55% 0); transform: translate(-4px); opacity: .8; }
+      20%  { clip-path: inset(70% 0 10% 0); transform: translate(4px);  opacity: .6; }
+      40%  { clip-path: inset(10% 0 80% 0); transform: translate(-2px); opacity: .9; }
+      60%  { clip-path: inset(50% 0 40% 0); transform: translate(3px);  opacity: .7; }
+      80%  { clip-path: inset(20% 0 65% 0); transform: translate(-1px); opacity: .85; }
+      100% { clip-path: inset(0);           transform: translate(0);    opacity: 1; }
+    }
+    .glitch-text { animation: glitch .25s steps(2) forwards; }
+
+    /* Noise vignette */
+    #stage::after {
+      content: '';
+      position: absolute; inset: 0; z-index: 998;
+      background: radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(0,0,0,.55) 100%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+<div id="stage-wrap">
+  <div id="stage">
+
+    <!-- Recording indicator -->
+    <div id="rec-dot"></div>
+    <div id="rec-label">REC</div>
+
+    <!-- Dark overlay for scene transitions -->
+    <div id="dark-overlay"></div>
+
+    <!-- ── Scene 1: Title ── -->
+    <div id="scene-title">
+      <div id="title-main">The Skeptic</div>
+      <div id="title-line"></div>
+      <div id="title-sub">An AI that thinks like your worst investor</div>
+    </div>
+
+    <!-- ── Scene 2: Pitch input ── -->
+    <div id="scene-pitch">
+      <div id="pitch-label">Your pitch</div>
+      <div id="pitch-box">
+        <div id="pitch-text"><span id="pitch-typed"></span><span id="pitch-cursor"></span></div>
+        <div id="pitch-footer">
+          <span id="pitch-char-count">0 / 200</span>
+          <button id="send-btn">Send →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sent bubble (animates upward) -->
+    <div id="pitch-bubble"></div>
+
+    <!-- ── Scene 3: Processing ── -->
+    <div id="scene-process">
+      <div id="thinking-dots">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+      <div id="analyzing-text">Analyzing pitch</div>
+      <div id="progress-bar-wrap">
+        <div id="progress-bar"></div>
+      </div>
+    </div>
+
+    <!-- ── Scenes 4-6: Response panel ── -->
+    <div id="scene-response">
+      <!-- Badge -->
+      <div id="skeptic-badge">
+        <div id="badge-icon">👁</div>
+        <div>
+          <div id="badge-name">The Skeptic</div>
+          <div id="badge-sub">Brutal clarity. No fluff.</div>
+        </div>
+      </div>
+
+      <!-- Section 4: Hit List -->
+      <div id="hitlist-header" class="section-header red">🔴 THE HIT LIST</div>
+      <div id="hit-1" class="hit-item">
+        <div class="hit-flash" id="flash-1"></div>
+        <div id="hit-text-1" class="hit-text"></div>
+      </div>
+      <div id="hit-2" class="hit-item">
+        <div class="hit-flash" id="flash-2"></div>
+        <div id="hit-text-2" class="hit-text"></div>
+      </div>
+      <div id="hit-3" class="hit-item">
+        <div class="hit-flash" id="flash-3"></div>
+        <div id="hit-text-3" class="hit-text"></div>
+      </div>
+
+      <div class="section-gap"></div>
+
+      <!-- Section 5: Fatal Flaw -->
+      <div id="flaw-header" class="section-header red">☠ THE FATAL FLAW</div>
+      <div id="fatal-flaw-box">
+        <div id="fatal-flaw-text" class="hit-text"></div>
+      </div>
+
+      <div class="section-gap"></div>
+
+      <!-- Section 6: The Fix -->
+      <div id="fix-header" class="section-header">🔧 THE FIX</div>
+      <div id="fix-1" class="fix-item">
+        <div id="fix-text-1" class="fix-text"></div>
+      </div>
+      <div id="fix-2" class="fix-item">
+        <div id="fix-text-2" class="fix-text"></div>
+      </div>
+    </div>
+
+    <!-- ── Scene 7: Closer ── -->
+    <div id="scene-closer">
+      <div id="closer-line1"></div>
+      <div id="closer-line2"></div>
+    </div>
+
+    <!-- ── Scene 8: End card ── -->
+    <div id="scene-end">
+      <div id="end-logo">The Skeptic</div>
+      <div id="end-line"></div>
+      <div id="end-platform">Available on OpenClaw</div>
+      <div id="end-tagline">Know your weaknesses before your investors do.</div>
+    </div>
+
+  </div><!-- /stage -->
+</div><!-- /stage-wrap -->
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   THE SKEPTIC — Animation Controller
+   All timings in milliseconds from animation start.
+══════════════════════════════════════════════════════════ */
+
+// ── Helpers ──────────────────────────────────────────────
+
+/** Schedule a callback at t ms after animation start */
+const at = (t, fn) => setTimeout(fn, t);
+
+/** Add/remove CSS classes */
+const show  = el => el && el.classList.add('show');
+const hide  = el => el && el.classList.remove('show');
+const addCl = (el, ...cls) => el && el.classList.add(...cls);
+const rmCl  = (el, ...cls) => el && el.classList.remove(...cls);
+
+/** Get element by id */
+const $  = id => document.getElementById(id);
+
+/**
+ * Typewriter effect.
+ * @param {HTMLElement} el   - Target element (text is appended)
+ * @param {string}      text - Text to type
+ * @param {number}      cps  - Characters per second
+ * @returns Promise resolving when done
+ */
+function typewriter(el, text, cps = 40) {
+  return new Promise(resolve => {
+    let i = 0;
+    const interval = 1000 / cps;
+    const tick = () => {
+      if (i < text.length) {
+        el.textContent += text[i++];
+        setTimeout(tick, interval + (Math.random() * interval * .4));
+      } else {
+        resolve();
+      }
+    };
+    tick();
+  });
+}
+
+// ── Scale stage to fit viewport ──────────────────────────
+function scaleStage() {
+  const stage = document.getElementById('stage');
+  const scaleH = window.innerHeight / 1080;
+  const scaleW = window.innerWidth  / 607;
+  const scale  = Math.min(scaleH, scaleW);
+  stage.style.transform = `scale(${scale})`;
+  stage.style.transformOrigin = 'center center';
+}
+scaleStage();
+window.addEventListener('resize', scaleStage);
+
+// ── Main animation sequence ───────────────────────────────
+window.addEventListener('load', () => {
+  const overlay = $('dark-overlay');
+
+  /* ────────────────────────────────
+     SCENE 1  (0 – 3 000ms): Title
+  ──────────────────────────────── */
+
+  // Start with overlay visible, then fade out
+  overlay.style.transition = 'none';
+  overlay.classList.add('show');
+
+  at(200, () => {
+    overlay.style.transition = 'opacity .8s ease';
+    overlay.classList.remove('show');
+  });
+
+  at(300, () => {
+    show($('scene-title'));
+    show($('rec-dot'));
+    show($('rec-label'));
+  });
+
+  at(600, () => {
+    show($('title-main'));
+    show($('title-line'));
+  });
+  at(1400, () => show($('title-sub')));
+
+  /* ────────────────────────────────
+     SCENE 2  (3 000 – 8 000ms): Pitch input
+  ──────────────────────────────── */
+  const PITCH_TEXT =
+    "We're building AI-powered CRM for B2B sales. " +
+    "$50B market. Salesforce is too complex for SMBs. " +
+    "We have 12 customers, $8K MRR, raising $1.5M seed.";
+
+  at(3000, () => {
+    hide($('scene-title'));
+    at(500, () => show($('scene-pitch')));
+  });
+
+  at(3700, () => {
+    const typed   = $('pitch-typed');
+    const counter = $('pitch-char-count');
+    const sendBtn = $('send-btn');
+    let   i       = 0;
+
+    function typePitch() {
+      if (i < PITCH_TEXT.length) {
+        typed.textContent += PITCH_TEXT[i++];
+        counter.textContent = `${i} / 200`;
+        const delay = 28 + (Math.random() * 18);
+        setTimeout(typePitch, delay);
+      } else {
+        // Typing done — show send button
+        at(400, () => show(sendBtn));
+
+        at(900, () => {
+          // Flash the button
+          addCl(sendBtn, 'flash');
+          at(200, () => rmCl(sendBtn, 'flash'));
+
+          // Hide input, show bubble
+          at(350, () => {
+            hide($('scene-pitch'));
+            const bubble = $('pitch-bubble');
+            bubble.textContent = PITCH_TEXT;
+            bubble.style.transition = 'none';
+            bubble.style.opacity = '1';
+            bubble.style.transform = 'translateY(0)';
+            bubble.style.bottom = '60px';
+
+            // Force reflow then animate
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                bubble.style.transition = 'opacity .4s ease, transform .7s ease';
+                addCl(bubble, 'sent');
+                at(700, () => addCl(bubble, 'gone'));
+              });
+            });
+          });
+        });
+      }
+    }
+    typePitch();
+  });
+
+  /* ────────────────────────────────
+     SCENE 3  (8 000 – 12 000ms): Processing
+  ──────────────────────────────── */
+  at(8200, () => {
+    show($('scene-process'));
+  });
+
+  at(9000, () => {
+    show($('analyzing-text'));
+    show($('progress-bar-wrap'));
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        addCl($('progress-bar'), 'run');
+      });
+    });
+  });
+
+  /* ────────────────────────────────
+     SCENE 4  (12 000 – 27 000ms): Hit List
+  ──────────────────────────────── */
+
+  const HITS = [
+    "You have 12 customers and $8K MRR. That's $666 ACV. Salesforce charges $75K. You're not competing with them - you're in a completely different market.",
+    "Your only differentiation is 'simpler and cheaper.' That's not a moat, that's a race to zero.",
+    "You need $1.5M to do what exactly? Your burn math isn't here. Show me the number of months this buys you."
+  ];
+
+  at(12000, () => {
+    hide($('scene-process'));
+    at(400, () => {
+      show($('scene-response'));
+      show($('skeptic-badge'));
+    });
+    at(700, () => {
+      addCl($('hitlist-header'), 'show');
+      addCl($('hitlist-header'), 'pulse');
+      at(800, () => rmCl($('hitlist-header'), 'pulse'));
+    });
+  });
+
+  // Hit 1
+  at(13800, () => {
+    show($('hit-1'));
+    addCl($('flash-1'), 'flash');
+    typewriter($('hit-text-1'), HITS[0], 55);
+  });
+
+  // Hit 2
+  at(18200, () => {
+    show($('hit-2'));
+    addCl($('flash-2'), 'flash');
+    typewriter($('hit-text-2'), HITS[1], 60);
+  });
+
+  // Hit 3
+  at(21200, () => {
+    show($('hit-3'));
+    addCl($('flash-3'), 'flash');
+    typewriter($('hit-text-3'), HITS[2], 55);
+  });
+
+  /* ────────────────────────────────
+     SCENE 5  (27 000 – 36 000ms): Fatal Flaw
+  ──────────────────────────────── */
+  const FLAW_TEXT =
+    "You're building a cheaper Salesforce. That market is saturated, " +
+    "commoditized, and owned by companies with 1000x your resources. " +
+    "Without a defensible niche, a proprietary data asset, or a distribution " +
+    "advantage, you will run out of money before you find product-market fit.";
+
+  at(26500, () => {
+    addCl($('flaw-header'), 'show');
+    addCl($('flaw-header'), 'pulse');
+    at(1200, () => rmCl($('flaw-header'), 'pulse'));
+  });
+
+  at(27200, () => {
+    show($('fatal-flaw-box'));
+    typewriter($('fatal-flaw-text'), FLAW_TEXT, 52);
+  });
+
+  /* ────────────────────────────────
+     SCENE 6  (36 500 – 44 000ms): The Fix
+  ──────────────────────────────── */
+  const FIX_1 = "1. Narrow immediately. Pick one vertical - e.g., construction, healthcare, logistics. Own it completely before expanding.";
+  const FIX_2 = "2. Rebuild your financial ask around a specific 18-month milestone, not a round size.";
+
+  at(36500, () => {
+    addCl($('fix-header'), 'show');
+  });
+
+  at(37200, () => {
+    show($('fix-1'));
+    typewriter($('fix-text-1'), FIX_1, 65);
+  });
+
+  at(40800, () => {
+    show($('fix-2'));
+    typewriter($('fix-text-2'), FIX_2, 70);
+  });
+
+  /* ────────────────────────────────
+     SCENE 7  (44 500 – 52 000ms): Closer
+  ──────────────────────────────── */
+  at(44500, () => {
+    // Dim the response panel
+    $('scene-response').style.transition = 'opacity .8s ease';
+    $('scene-response').style.opacity    = '0';
+
+    at(800, () => {
+      hide($('scene-response'));
+      $('scene-response').style.opacity = '';
+    });
+  });
+
+  at(45600, () => {
+    show($('scene-closer'));
+    show($('closer-line1'));
+
+    // Type "Fix these, come back with data."
+    typewriter($('closer-line1'), 'Fix these, come back with data.', 22).then(() => {
+      // Pause, then second line
+      at(1200, () => {
+        show($('closer-line2'));
+        typewriter($('closer-line2'), 'Then we talk.', 18);
+      });
+    });
+  });
+
+  // Fade closer to black
+  at(51200, () => {
+    overlay.style.transition = 'opacity 1.2s ease';
+    show(overlay);
+  });
+
+  /* ────────────────────────────────
+     SCENE 8  (52 500 – 65 000ms): End Card
+  ──────────────────────────────── */
+  at(52500, () => {
+    hide($('scene-closer'));
+    overlay.style.transition = 'opacity .8s ease';
+    hide(overlay);
+
+    at(400, () => show($('scene-end')));
+  });
+
+  // Final fade to black
+  at(62000, () => {
+    overlay.style.transition = 'opacity 2s ease';
+    show(overlay);
+    hide($('rec-dot'));
+    hide($('rec-label'));
+  });
+
+  // Optional: loop or hold on black
+  // at(65000, () => { /* done */ });
+});
+</script>
+</body>
+</html>
